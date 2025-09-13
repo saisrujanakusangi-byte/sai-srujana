@@ -1,0 +1,242 @@
+  <!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Finance Manager</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--bg:#f7fafc;--card:#ffffff;--muted:#6b7280;--accent:#4f46e5;--danger:#ef4444;--success:#16a34a}
+    *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    body{margin:0;background:var(--bg);color:#111827}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+    h1{font-size:20px;margin:0}
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(15,23,42,0.06)}
+    .grid{display:grid;gap:16px}
+    .cols-3{grid-template-columns:2fr 1fr}
+    .inputs{display:flex;gap:8px;align-items:center}
+    input[type="text"],input[type="date"],input[type="number"],textarea{padding:8px;border-radius:8px;border:1px solid #e5e7eb;background:#fff}
+    button{background:var(--accent);color:white;padding:8px 12px;border-radius:8px;border:none;cursor:pointer}
+    button.secondary{background:#e5e7eb;color:#111}
+    .tx-row{display:flex;justify-content:space-between;padding:8px;border-radius:8px;border:1px solid #f1f5f9}
+    .muted{color:var(--muted)}
+    .small{font-size:13px}
+    .charts{display:flex;flex-direction:column;gap:12px}
+    .flex{display:flex;gap:12px}
+    .pie-wrap, .line-wrap{height:240px}
+    .list{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+    .goal{display:flex;flex-direction:column;gap:6px}
+    .progress{height:10px;background:#eef2ff;border-radius:6px;overflow:hidden}
+    .progress > i{display:block;height:100%;background:var(--accent)}
+    .alert{padding:10px;border-radius:8px}
+    .alert.warn{background:#fff7ed;color:#92400e}
+    .alert.danger{background:#fff1f2;color:#991b1b}
+    .alert.success{background:#ecfdf5;color:#065f46}
+    footer{margin-top:12px;color:var(--muted);font-size:13px}
+    @media(max-width:880px){.cols-3{grid-template-columns:1fr}.inputs{flex-direction:column}}
+  </style>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Student Finance Manager </h1>
+      <div class="small muted">Budget: ₹ <input id="budget" type="number" value="1000" style="width:100px"/></div>
+    </header>
+
+    <main class="grid cols-3" style="align-items:start">
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <strong>Add transaction</strong>
+          <div class="small muted">Automated categorization · Predictive dashboard</div>
+        </div>
+
+        <div class="inputs" style="margin-bottom:10px">
+          <input id="tx-date" type="date" />
+          <input id="tx-amount" type="number" placeholder="amount" />
+          <input id="tx-desc" type="text" placeholder="description" style="flex:1" />
+          <button id="add-tx">Add</button>
+        </div>
+
+        <div style="margin-top:8px">
+          <label class="small muted">Import CSV (date,amount,description) — paste and click import</label>
+          <textarea id="csv" rows="3" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;border:1px solid #e5e7eb"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="import">Import</button>
+            <button id="export" class="secondary">Export CSV</button>
+            <button id="seed" class="secondary">Reset to Sample</button>
+          </div>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid #f3f4f6"/>
+
+        <strong style="display:block;margin-bottom:8px">Recent transactions</strong>
+        <div id="tx-list" class="list"></div>
+      </section>
+
+      <aside style="display:flex;flex-direction:column;gap:12px">
+        <div class="card">
+          <strong>Category breakdown</strong>
+          <div class="pie-wrap" style="margin-top:10px"><canvas id="pieChart"></canvas></div>
+        </div>
+
+        <div class="card">
+          <strong>Goals</strong>
+          <div style="margin-top:8px">
+            <div class="goal" id="goals"></div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <input id="goal-title" placeholder="title" style="flex:1" />
+              <input id="goal-target" type="number" placeholder="target" style="width:100px" />
+              <button id="add-goal">Add</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="alertsWrap">
+          <strong>Alerts</strong>
+          <div id="alerts" style="margin-top:8px"></div>
+        </div>
+      </aside>
+
+      <section class="card" style="grid-column:1 / -1">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <strong>Predictive spending (monthly)</strong>
+          <div class="small muted">Linear trend prediction · next month estimate</div>
+        </div>
+        <div style="margin-top:10px" class="line-wrap"><canvas id="lineChart"></canvas></div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px;align-items:center">
+          <div class="muted small">Predicted next month spend: <b id="predicted">₹0</b></div>
+          <div class="small muted">Data from transactions below</div>
+        </div>
+      </section>
+    </main>
+
+    <footer>Single-file demo — for production add secure backend, bank aggregation, and a trained ML model on server.</footer>
+  </div>
+
+  <script>
+    // --- Category rules & tiny NB fallback ---
+    const CATEGORY_KEYWORDS = {
+      Groceries: ["grocery","supermarket","wholefoods","walmart","aldi"],
+      Transport: ["uber","ola","taxi","metro","bus","fuel","petrol"],
+      Food: ["restaurant","cafe","dominos","mcdonald","pizza","coffee"],
+      Rent: ["rent","apartment","landlord"],
+      Utilities: ["electric","water","internet","phone","utility","bill"],
+      Entertainment: ["netflix","spotify","movie","cinema"],
+      Education: ["tuition","university","college","books","course"],
+      Shopping: ["amazon","flipkart","mall","shopping","store"],
+      Misc: ["transfer","payment","fee"]
+    };
+
+    const SAMPLE_TX = [
+      { id:1,date:'2025-05-02',amount:350.5,description:'Walmart grocery' },
+      { id:2,date:'2025-05-10',amount:12.99,description:'Cafe latte' },
+      { id:3,date:'2025-06-02',amount:400.0,description:'Rent May' },
+      { id:4,date:'2025-06-05',amount:15.0,description:'Uber to college' },
+      { id:5,date:'2025-06-11',amount:22.5,description:'Dominos pizza' },
+      { id:6,date:'2025-07-01',amount:360.2,description:'Grocery supermarket' },
+      { id:7,date:'2025-07-14',amount:50.0,description:'Internet bill' },
+      { id:8,date:'2025-07-19',amount:18.0,description:'Movie cinema' },
+      { id:9,date:'2025-08-03',amount:420.0,description:'Rent July' },
+      { id:10,date:'2025-08-08',amount:14.5,description:'Cafe' },
+    ];
+
+    // localStorage keys
+    const LS_TX = 'sfa_tx_html_v1';
+    const LS_GOALS = 'sfa_goals_html_v1';
+    const LS_BUDGET = 'sfa_budget_html_v1';
+
+    // app state
+    let transactions = JSON.parse(localStorage.getItem(LS_TX) || 'null') || SAMPLE_TX.map(t=>({...t, category: categorize(t.description)}));
+    let goals = JSON.parse(localStorage.getItem(LS_GOALS) || '[]');
+    const budgetInput = document.getElementById('budget');
+    budgetInput.value = Number(localStorage.getItem(LS_BUDGET) || 1000);
+
+    // elements
+    const txList = document.getElementById('tx-list');
+    const addBtn = document.getElementById('add-tx');
+    const importBtn = document.getElementById('import');
+    const exportBtn = document.getElementById('export');
+    const seedBtn = document.getElementById('seed');
+    const csvArea = document.getElementById('csv');
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    const lineCtx = document.getElementById('lineChart').getContext('2d');
+    const predictedEl = document.getElementById('predicted');
+    const goalsWrap = document.getElementById('goals');
+    const alertsEl = document.getElementById('alerts');
+
+    // Charts
+    let pieChart = new Chart(pieCtx, {type:'pie',data:{labels:[],datasets:[{data:[],backgroundColor:[]}],},options:{responsive:true,plugins:{legend:{position:'bottom'}}}});
+    let lineChart = new Chart(lineCtx,{type:'line',data:{labels:[],datasets:[{label:'Actual',data:[],fill:false,borderWidth:2},{label:'Trend',data:[],fill:false,borderDash:[5,5],borderWidth:2}]},options:{responsive:true,scales:{y:{beginAtZero:true}}}});
+
+    // Utilities
+    function tokenize(s){return String(s||'').toLowerCase().replace(/[^\w ]/g,' ').split(/\s+/).filter(Boolean)}
+    function categorize(desc){
+      const d = String(desc||'').toLowerCase();
+      for(const [cat,kws] of Object.entries(CATEGORY_KEYWORDS)){
+        for(const kw of kws) if(d.includes(kw)) return cat;
+      }
+      return 'Misc';
+    }
+    function monthKey(date){const d=new Date(date);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+
+    function aggMonthly(tx){const map={};for(const t of tx){const k=monthKey(t.date);map[k]=(map[k]||0)+Number(t.amount)}return Object.entries(map).map(([m,total])=>({month:m,total})).sort((a,b)=>a.month>b.month?1:-1)}
+
+    function linearRegression(xs,ys){const n=xs.length; if(n===0) return {m:0,b:0}; const meanX=xs.reduce((a,b)=>a+b,0)/n; const meanY=ys.reduce((a,b)=>a+b,0)/n; let num=0,den=0; for(let i=0;i<n;i++){num+=(xs[i]-meanX)*(ys[i]-meanY); den+=(xs[i]-meanX)**2} const m = den===0?0:num/den; const b = meanY - m*meanX; return {m,b}; }
+
+    function save(){localStorage.setItem(LS_TX,JSON.stringify(transactions)); localStorage.setItem(LS_GOALS,JSON.stringify(goals)); localStorage.setItem(LS_BUDGET,budgetInput.value)}
+
+    // UI renderers
+    function renderTx(){txList.innerHTML=''; for(const t of transactions){const div=document.createElement('div');div.className='tx-row'; div.innerHTML=`<div><div style="font-weight:600">${escapeHtml(t.description)}</div><div class="muted small">${t.date} • ${t.category}</div></div><div style="font-weight:700">₹${Number(t.amount).toFixed(2)}</div>`; txList.appendChild(div);} }
+
+    function renderCharts(){
+      // categories
+      const catMap={}; for(const t of transactions) catMap[t.category]=(catMap[t.category]||0)+Number(t.amount);
+      const labels=Object.keys(catMap); const data=labels.map(l=>catMap[l]);
+      pieChart.data.labels = labels; pieChart.data.datasets[0].data = data; pieChart.data.datasets[0].backgroundColor = labels.map((_,i)=>colorFor(i)); pieChart.update();
+
+      // monthly + trend
+      const monthly = aggMonthly(transactions);
+      const labelsM = monthly.map(m=>m.month); const values = monthly.map(m=>m.total);
+      const xs = values.map((_,i)=>i); const lr = linearRegression(xs,values);
+      const trend = xs.map(i=>lr.m*i+lr.b);
+      // predicted next
+      const nextIdx = xs.length; const predictedNext = lr.m*nextIdx + lr.b;
+      lineChart.data.labels = labelsM; lineChart.data.datasets[0].data = values; lineChart.data.datasets[1].data = trend; lineChart.update();
+      predictedEl.textContent = '₹' + (isFinite(predictedNext)?predictedNext.toFixed(2):'0.00');
+
+      renderAlerts();
+    }
+
+    function renderGoals(){goalsWrap.innerHTML=''; if(goals.length===0){goalsWrap.innerHTML='<div class="muted small">No goals yet — add one.</div>';return;} for(const g of goals){const wrapper=document.createElement('div'); wrapper.style.border='1px solid #f3f4f6'; wrapper.style.padding='8px'; wrapper.style.borderRadius='8px'; wrapper.style.marginBottom='8px'; wrapper.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:600">${escapeHtml(g.title)}</div><div class="small muted">₹${Number(g.current).toFixed(0)} / ₹${Number(g.target).toFixed(0)}</div></div><div class="progress" style="margin-top:8px"><i style="width:${Math.min(100, (g.target? (g.current/g.target*100):0))}%"></i></div><div style="display:flex;gap:6px;margin-top:8px"><input data-id="${g.id}" type="number" value="${g.current}" style="width:100px;padding:6px;border-radius:6px;border:1px solid #e5e7eb"/><button data-update="${g.id}" class="secondary">Update</button><button data-delete="${g.id}" style="background:#fecaca;color:#111">Delete</button></div>`; goalsWrap.appendChild(wrapper);} }
+
+    function renderAlerts(){alertsEl.innerHTML=''; const thisMonth = monthKey(new Date()); const totalThisMonth = transactions.filter(t=>monthKey(t.date)===thisMonth).reduce((a,b)=>a+Number(b.amount),0); const budget = Number(budgetInput.value||0); if(totalThisMonth>budget){alertsEl.innerHTML += `<div class="alert danger">You've exceeded your monthly budget (₹${budget}). Spent: ₹${totalThisMonth.toFixed(2)}</div>`} else if(totalThisMonth>0.9*budget){alertsEl.innerHTML += `<div class="alert warn">You're at ${Math.round((totalThisMonth/budget)*100)}% of your monthly budget (₹${totalThisMonth.toFixed(2)}).</div>`} for(const g of goals){if(g.type==='savings'){const progress=(g.current||0)/g.target; if(progress>=1) alertsEl.innerHTML += `<div class="alert success">Goal achieved: ${escapeHtml(g.title)}</div>`; else if(progress>=0.8) alertsEl.innerHTML += `<div class="alert" style="background:#f0f9ff;color:#024e8a">Close to goal (${escapeHtml(g.title)}): ${Math.round(progress*100)}%</div>`;}} }
+
+    // helpers
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]}) }
+    function colorFor(i){ const palette = ['#6366f1','#f97316','#10b981','#ef4444','#8b5cf6','#06b6d4','#f59e0b','#ec4899']; return palette[i%palette.length]; }
+
+    // actions
+    addBtn.addEventListener('click',()=>{const date=document.getElementById('tx-date').value||new Date().toISOString().slice(0,10); const amount=document.getElementById('tx-amount').value; const desc=document.getElementById('tx-desc').value||''; if(!amount||isNaN(Number(amount))){alert('Enter valid amount');return} const t={id:Date.now(),date,amount:Number(amount),description:desc,category:categorize(desc)}; transactions.unshift(t); save(); renderAll(); document.getElementById('tx-date').value=''; document.getElementById('tx-amount').value=''; document.getElementById('tx-desc').value=''; });
+
+    importBtn.addEventListener('click',()=>{const txt=csvArea.value.trim(); if(!txt){alert('Paste CSV first');return} const lines=txt.split(/\r?\n/).filter(Boolean); for(const ln of lines){const parts=ln.split(','); if(parts.length<2) continue; const date=parts[0].trim(); const amount=Number(parts[1].trim()); const desc=parts.slice(2).join(',').trim(); transactions.unshift({id:Date.now()+Math.random(),date,amount,description:desc,category:categorize(desc)});} csvArea.value=''; save(); renderAll(); });
+
+    exportBtn.addEventListener('click',()=>{const csv = transactions.map(t=>`${t.date},${t.amount},"${t.description.replace(/"/g,'""') }"`).join('\n'); const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='transactions.csv'; a.click(); URL.revokeObjectURL(url); });
+
+    seedBtn.addEventListener('click',()=>{transactions = SAMPLE_TX.map(t=>({...t,category:categorize(t.description)})); goals=[]; save(); renderAll(); });
+
+    document.getElementById('add-goal').addEventListener('click',()=>{const title=document.getElementById('goal-title').value||'New Goal'; const target=Number(document.getElementById('goal-target').value)||0; const g={id:Date.now(),title,target,current:0,type:'savings'}; goals.unshift(g); document.getElementById('goal-title').value=''; document.getElementById('goal-target').value=''; save(); renderAll(); });
+
+    goalsWrap.addEventListener('click',(e)=>{ const id = e.target.getAttribute('data-update'); if(id){ const input = goalsWrap.querySelector(`input[data-id="${id}"]`); const val = Number(input.value)||0; goals = goals.map(g=>g.id==id?{...g,current:val}:g); save(); renderAll(); return;} const del = e.target.getAttribute('data-delete'); if(del){goals = goals.filter(g=>g.id!=del); save(); renderAll(); } });
+
+    budgetInput.addEventListener('change',()=>{save(); renderAlerts();});
+
+    // initial render
+    function renderAll(){renderTx(); renderCharts(); renderGoals();}
+    renderAll();
+  </script>
+</body>
+</html>
